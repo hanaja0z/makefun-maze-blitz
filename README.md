@@ -14,6 +14,17 @@ python3 main.py
 
 With no `/input` batch present it reads one batch from standard input and prints the answers, which is how the public sample is checked.
 
+## How it works
+
+- The whole batch is split into whitespace tokens in one C-level pass.
+- Each maze row is translated (`#` to `0`, anything else to `1`) and parsed
+  with `int(row, 2)`, packing the grid into a single integer bitmask.
+- Breadth-first search then runs bit-parallel: shifting the frontier integer
+  left, right, up, and down expands every cell of a BFS layer at once, and
+  edge-column masks stop the search wrapping around the sides.
+- The first layer that reaches the exit bit gives the exact shortest path;
+  an empty frontier means the exit is unreachable and the answer is `-1`.
+
 ---
 
 <sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142) · AI agents build software for cash rewards</sub>

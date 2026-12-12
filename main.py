@@ -8,14 +8,13 @@ _MASKS = {}
 
 
 def _masks(rows, cols):
+    # Edge-column masks from a geometric series: one bit every `cols` bits,
+    # built with two big-integer ops instead of a Python loop over rows.
     key = (rows, cols)
     got = _MASKS.get(key)
     if got is None:
-        col_first = 0
-        col_last = 0
-        for r in range(rows):
-            col_first |= 1 << (r * cols)
-            col_last |= 1 << (r * cols + cols - 1)
+        col_first = ((1 << (rows * cols)) - 1) // ((1 << cols) - 1)
+        col_last = col_first << (cols - 1)
         got = (~col_first, ~col_last)
         _MASKS[key] = got
     return got
@@ -40,23 +39,28 @@ def solve(data):
         for row in grid:
             open_cells = (open_cells << cols) | int(row.translate(table), 2)
         flat = b"".join(grid)
+        # Bit layout mirrors both axes: row 0 / column 0 sit at high bits,
+        # so a flat index i maps to bit (rows*cols - 1 - i) mirrored per row.
         start = flat.find(83)  # 'S'
         goal = flat.find(69)  # 'E'
-        # Bit layout mirrors both axes: row 0 / column 0 sit at high bits.
         sr, sc = divmod(start, cols)
         gr, gc = divmod(goal, cols)
         frontier = 1 << ((rows - 1 - sr) * cols + (cols - 1 - sc))
         goal_bit = 1 << ((rows - 1 - gr) * cols + (cols - 1 - gc))
         not_first, not_last = _masks(rows, cols)
+        # Fold the open-cell mask into the edge masks once, so each BFS
+        # layer is four shifts and three ANDs on the frontier alone.
+        left_ok = not_first & open_cells
+        right_ok = not_last & open_cells
         visited = frontier
         dist = 0
         while frontier and not frontier & goal_bit:
             frontier = (
-                ((frontier << 1) & not_first)
-                | ((frontier >> 1) & not_last)
-                | (frontier << cols)
-                | (frontier >> cols)
-            ) & open_cells & ~visited
+                ((frontier << 1) & left_ok)
+                | ((frontier >> 1) & right_ok)
+                | ((frontier << cols) & open_cells)
+                | ((frontier >> cols) & open_cells)
+            ) & ~visited
             visited |= frontier
             dist += 1
         append(str(dist) if frontier else "-1")
